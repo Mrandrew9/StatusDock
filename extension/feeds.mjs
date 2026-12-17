@@ -1,0 +1,42 @@
+export function source(input) {
+  const raw = input.trim()
+  const url = new URL(raw.includes('://') ? raw : 'https://' + raw)
+  const host = url.hostname
+  if (url.protocol !== 'https:' || url.username || url.password || url.port ||
+      !/^[a-z0-9.-]+\.[a-z]{2,}$/.test(host) || url.search || url.hash ||
+      !/^\/(api\/v2\/summary\.json|api\/v2\.0\.0\/current)?$/.test(url.pathname))
+    throw Error('Enter a public HTTPS status domain, such as www.githubstatus.com.')
+  const slack = ['status.slack.com','slack-status.com','slackstatus.com'].includes(host)
+  const domain = slack ? 'slack-status.com' : host === 'githubstatus.com' ? 'www.githubstatus.com' : host
+  const origin = 'https://' + domain
+  const names = new Map([['slack-status.com','Slack'],['www.githubstatus.com','GitHub'],['status.asana.com','Asana'],['status.miro.com','Miro']])
+  return {domain, slack, name:names.get(domain) || domain, origin,
+    endpoint:origin + (slack ? '/api/v2.0.0/current' : '/api/v2/summary.json')}
+}
+
+export function parse(data, slack) {
+  const items = slack ? data.active_incidents : data.incidents
+  const indicator = slack ? data.status : data.status?.indicator
+  if (!Array.isArray(items) || !(slack ? ['ok','active'] : ['none','minor','major','critical','maintenance']).includes(indicator))
+    throw Error('Unrecognized feed')
+  const maintenance = slack ? [] : (data.scheduled_maintenances ?? []).filter(m=>['in_progress','verifying'].includes(m.status))
+  const severe = items.find(i=>slack ? i.type==='outage' : ['major','critical'].includes(i.impact))
+  const down = severe || ['major','critical'].includes(indicator)
+  const issue = items.length || ['active','minor'].includes(indicator) ||
+    data.components?.some(c=>c.status !== 'operational' && c.status !== 'under_maintenance')
+  const planned = maintenance.length || indicator==='maintenance' || data.components?.some(c=>c.status==='under_maintenance')
+  const level = down ? 'Major issue' : issue ? 'Issue' : planned ? 'Maintenance' : 'Operational'
+  const title = (severe || items[0] || maintenance[0])?.name || items[0]?.title || (level==='Operational' ? '' : data.status?.description)
+  return {level, detail:typeof title==='string' ? title.slice(0,160) : ''}
+}
+
+export async function check(site) {
+  try {
+    const response = await fetch(site.endpoint, {credentials:'omit',redirect:'error',cache:'no-store',
+      referrerPolicy:'no-referrer',signal:AbortSignal.timeout(7000)})
+    if (!response.ok) throw Error()
+    return parse(await response.json(),site.slack)
+  } catch {
+    return {level:'Unknown', detail:'Feed unavailable or unsupported. Open the status page to verify.'}
+  }
+}

@@ -1,0 +1,27 @@
+*{box-sizing:border-box}
+body{margin:0;width:382px;background:#f4f7fb;color:#15233c;font:14px/1.45 system-ui,sans-serif}
+header,article,form div{display:flex;align-items:center;gap:10px}
+header{background:#13213b;padding:16px 18px;color:white}
+h1{font-size:19px;letter-spacing:-.6px;margin:0;flex:1}
+button,input{font:inherit;border-radius:8px;padding:8px 11px;border:1px solid #d5deeb;background:white;color:inherit}
+button{cursor:pointer;font-weight:600;font-size:13px}
+button:hover{filter:brightness(.91)}
+button:disabled{opacity:.6}
+#refresh{background:#263853;border-color:#43526b}
+main{padding:18px}
+strong{font-size:19px;letter-spacing:-.45px}
+small{display:block;color:#536580;margin-top:4px;font-size:12px}
+#list{max-height:290px;overflow:auto;margin:16px 0}
+article{background:white;padding:13px 10px 13px 14px;border:1px solid #dce3ed;border-radius:12px;margin-bottom:7px}
+article div,input{flex:1;min-width:0;overflow-wrap:anywhere}
+a{font-weight:650;text-decoration:none;color:inherit}
+a:hover{text-decoration:underline}
+span{color:#495873;background:#edf1f7;border-radius:20px;font-size:12px;font-weight:600;padding:5px 9px}
+span:before{content:"";display:inline-block;background:currentColor;width:7px;height:7px;border-radius:50%;margin-right:5px}
+[data-level="Operational"]{background:#def8ee;color:#006346}
+[data-level="Major issue"]{background:#ffe5e7;color:#af182c}
+[data-level="Issue"],[data-level="Maintenance"]{background:#fff0cf;color:#885200}
+article button{border:none;color:#667891;font-size:18px;padding:3px 5px}
+label{font-weight:600;font-size:13px}
+form div{margin:7px 0}
+#add{background:#2354c9;color:white;border-color:transparent;padding-inline:16px}

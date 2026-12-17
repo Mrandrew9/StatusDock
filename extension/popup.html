@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>StatusDock</title>
+<link rel="stylesheet" href="style.css">
+<header><img src="icon.png" width="30" alt=""><h1>StatusDock</h1><button id="refresh">↻ Refresh</button></header>
+<main>
+<section aria-live="polite"><strong id="summary">Checking services…</strong><small id="time"></small></section>
+<div id="list"></div>
+<form><label for="domain">Add a status page</label>
+<div><input id="domain" required placeholder="www.githubstatus.com" autocomplete="off" spellcheck="false"><button id="add">+ Add</button></div>
+<small id="hint" role="status">Supports Slack and public Statuspage summary feeds.</small></form>
+</main>
+<script type="module" src="popup.mjs"></script>
+</html>
