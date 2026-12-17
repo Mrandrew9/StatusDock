@@ -1,8 +1,35 @@
-import {source,check} from './feeds.mjs'
+import {source} from './feeds.mjs'
 const select = id => document.querySelector(id)
 const input = select('#domain'), hint = select('#hint'), refresh = select('#refresh')
 const list = select('#list'), summary = select('#summary'), time = select('#time')
-let {domains} = await chrome.storage.local.get({domains:['slack-status.com']})
+import {defaults} from './monitor.mjs'
+const monitor = select('#monitor'), alerts = select('#alerts')
+const notificationPermission = {permissions:['notifications']}
+let {domains,monitoring,alerts:enabled} = await chrome.storage.local.get(defaults)
+monitor.checked = monitoring
+alerts.checked = enabled && await chrome.permissions.contains(notificationPermission)
+alerts.disabled = !monitor.checked
+monitor.onchange = async ()=>{
+  alerts.disabled = !monitor.checked
+  await chrome.storage.local.set({monitoring:monitor.checked})
+  update()
+}
+alerts.onchange = async ()=>{
+  try {
+    if (alerts.checked && !await chrome.permissions.request(notificationPermission)) {
+      alerts.checked = false
+      hint.textContent = 'Notifications were declined. Desktop alerts are off.'
+    }
+    await chrome.storage.local.set({alerts:alerts.checked})
+    if (!alerts.checked && enabled) await chrome.permissions.remove(notificationPermission)
+    enabled = alerts.checked
+    if (enabled) hint.textContent = 'Alerts enabled for new issues, escalations and recoveries.'
+  } catch {
+    alerts.checked = false
+    await chrome.storage.local.set({alerts:false})
+    hint.textContent = 'Unable to enable desktop notifications.'
+  }
+}
 let generation = 0
 const permission = site => ({origins:[site.origin+'/*']})
 
@@ -24,7 +51,19 @@ async function update() {
   refresh.disabled = true
   summary.textContent = 'Checking services…'
   time.textContent = ''
-  const results = await Promise.all(domains.map(async domain=>{
+  let response
+  try {
+    response = await chrome.runtime.sendMessage({type:'refresh'})
+  } catch { response = null }
+  if (run!==generation) return
+  refresh.disabled = false
+  if (!response?.rows) {
+    summary.textContent = 'Check unavailable. Please refresh.'
+    return
+  }
+  domains = response.rows.map(row=>row.domain)
+  const results = response.rows.map(result=>{
+    const domain = result.domain
     const site = source(domain)
     const row = element('article'), text = element('div'), link = element('a',site.name)
     link.href = site.origin
@@ -41,14 +80,14 @@ async function update() {
       hint.textContent = 'Removed ' + site.name
     }
     text.append(link)
-    row.append(text,status,remove)
+    const initials = element('b',site.name.slice(0,2).toUpperCase())
+    initials.setAttribute('aria-hidden','true')
+    row.append(initials,text,status,remove)
     list.append(row)
-    const result = await check(site)
     status.dataset.level = status.textContent = result.level
     if (result.detail) text.append(element('small',result.detail))
     return result.level
-  }))
-  if (run!==generation) return
+  })
   const ok = results.filter(x=>x==='Operational').length
   summary.textContent = !results.length ? 'Add your first service' :
     ok===results.length ? 'All services operational' : ok+' of '+results.length+' operational'

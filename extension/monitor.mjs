@@ -1,0 +1,29 @@
+export const defaults = {domains:['slack-status.com'], previous:{}, monitoring:true, alerts:false}
+const problem = level => ['Issue','Major issue'].includes(level)
+
+export function evaluate(rows, previous) {
+  const next = {}
+  const events = []
+  let count = 0
+  let unknown = false
+  let major = false
+  for (const {domain,level} of rows) {
+    const before = previous[domain]
+    if (level === 'Unknown') {
+      unknown = true
+      if (before) next[domain] = before
+      continue
+    }
+    if (problem(level)) {
+      count++
+      major ||= level === 'Major issue'
+      if (!problem(before) || (level === 'Major issue' && before !== level))
+        events.push({domain,level})
+    } else if (level === 'Operational' && problem(before)) {
+      events.push({domain,level:'Recovered'})
+    }
+    next[domain] = level === 'Maintenance' && problem(before) ? before : level
+  }
+  return {next,events,badge:count ? String(count) : unknown ? '?' : '',
+    color:major ? '#b42336' : count ? '#975100' : '#536580'}
+}

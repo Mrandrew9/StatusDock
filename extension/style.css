@@ -25,3 +25,16 @@ article button{border:none;color:#667891;font-size:18px;padding:3px 5px}
 label{font-weight:600;font-size:13px}
 form div{margin:7px 0}
 #add{background:#2354c9;color:white;border-color:transparent;padding-inline:16px}
+aside{display:flex;justify-content:space-between;margin:0 0 14px;padding:12px 0;border-block:1px solid #dce3ed}
+aside label{display:flex;align-items:center;gap:5px;font-size:12px}
+aside input{margin:0;accent-color:#2354c9}
+aside label:has(:disabled){opacity:.55}
+#list{max-height:220px}
+article b{display:grid;place-items:center;width:30px;height:30px;flex:none;border-radius:9px;background:#e8eefb;color:#294c9b;font-size:12px}
+@media(prefers-color-scheme:dark){
+  body{color-scheme:dark;background:#101929;color:#f0f4ff}
+  article,input,article button{background:#1b2940;border-color:#374863}
+  small,article button,input::placeholder{color:#b7c6df}
+  aside{border-color:#374863}
+  article b{background:#314566;color:#cfe0ff}
+}
