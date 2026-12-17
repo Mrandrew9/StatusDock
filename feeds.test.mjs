@@ -17,3 +17,15 @@ test('no false green on bad feeds',async t=>{
     t.mock.restoreAll()
   }
 })
+test('Slack detail names the outage, not the first incident',()=>{
+  const result=parse({status:'active',active_incidents:[{type:'incident',title:'Slow search'},{type:'outage',title:'Messages failing'}]},true)
+  assert.equal(result.level,'Major issue')
+  assert.equal(result.detail,'Messages failing')
+})
+test('Slack notice alone is maintenance, not an issue',()=>{
+  const result=parse({status:'active',active_incidents:[{type:'notice',title:'Planned work'}]},true)
+  assert.equal(result.level,'Maintenance')
+  assert.equal(result.detail,'Planned work')
+})
+test('Slack notice does not hide a real incident',()=>assert.equal(parse({status:'active',active_incidents:[{type:'notice'},{type:'incident',title:'Calls'}]},true).level,'Issue'))
+test('punycode TLDs are accepted',()=>assert.equal(source('status.xn--p1ai').domain,'status.xn--p1ai'))
