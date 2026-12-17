@@ -31,6 +31,26 @@ try {
   await page.goto(origin+'/popup.html')
   await page.getByText('Collaboration',{exact:true}).waitFor()
   await page.emulateMedia({colorScheme:'dark'})
+  // Use deterministic incident data in the temporary extension profile.
+  await page.evaluate(async()=>{
+    const domain='slack-status.com', now=Date.now()
+    const incident={id:'mock1',stage:'investigating',title:'Messaging delays',components:['Chat']}
+    const result={level:'Issue',detail:incident.title,components:incident.components,incidents:[incident],checkedAt:now,due:now+1800000,
+      maintenance:[{title:'Scheduled maintenance test',start:now+3600000,end:now+7200000,stage:'scheduled',components:['Calls']}]}
+    await chrome.storage.local.set({checks:{[domain]:result},history:[{...incident,domain,first:now,last:now,steps:[{at:now,stage:incident.stage}]}]})
+  })
+  await page.reload()
+  await page.locator('article button.copy').click()
+  await page.getByText('Copied',{exact:true}).waitFor()
+  await page.locator('#history').click()
+  await page.locator('details summary').click()
+  await page.locator('li').filter({hasText:/investigating/}).waitFor()
+  const download=page.waitForEvent('download')
+  await page.getByText('Export CSV').click()
+  assert.equal((await download).suggestedFilename(),'StatusDock-history.csv')
+  await page.locator('#calendar').click()
+  await page.getByText('Scheduled maintenance test',{exact:true}).waitFor()
+  console.log('PASS: clipboard write, incident timeline, CSV download, maintenance window')
   assert.deepEqual(errors,[])
   console.log('PASS: extension worker, service list, history, calendar, settings, group persistence')
 } finally {await ctx.close()}
