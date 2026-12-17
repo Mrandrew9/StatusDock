@@ -34,6 +34,13 @@ export async function check(site) {
   try {
     const response = await fetch(site.endpoint, {credentials:'omit',redirect:'error',cache:'no-store',
       referrerPolicy:'no-referrer',signal:AbortSignal.timeout(7000)})
+    if (response.status===429) {
+      const header = response.headers.get('Retry-After')?.trim() || ''
+      const now = Date.now()
+      const until = /^\d+$/.test(header) ? now + Number(header)*1000 : Date.parse(header)
+      const retryAt = until>now && until<=8.64e15-300001 ? until : now+1800000
+      return {level:'Unknown',detail:'Rate limited. Waiting before retrying.',retryAt}
+    }
     if (!response.ok) throw Error()
     return parse(await response.json(),site.slack)
   } catch {

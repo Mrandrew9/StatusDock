@@ -31,3 +31,9 @@ export function evaluate(rows, previous) {
 export function intervalMinutes(level) {
   return level === 'Operational' ? 60 : 30
 }
+
+// Draw once per completed request. Persist the deadline across worker restarts.
+export function nextCheck(level,now,retryAt=0) {
+  const jitter = Math.floor(Math.random()*300001)
+  return Math.max(now + intervalMinutes(level)*60000,retryAt) + jitter
+}

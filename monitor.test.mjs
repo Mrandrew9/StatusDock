@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {evaluate,intervalMinutes} from './extension/monitor.mjs'
+import {evaluate,intervalMinutes,nextCheck} from './extension/monitor.mjs'
 
 const run = (level,old)=>evaluate([{domain:'a',level}],{a:old})
 for (const [old,level,event] of [
@@ -26,6 +26,7 @@ test('worker schedules checks and sends one alert per transition',async t=>{
   const state={alerts:true,domains:['slack-status.com','www.githubstatus.com']}
   let now=1800000000000
   t.mock.method(Date,'now',()=>now)
+  t.mock.method(Math,'random',()=>0)
   const requests=[]
   const tick=()=>listeners.alarm({name:'statusdock-refresh'})
   globalThis.chrome={
@@ -46,6 +47,9 @@ test('worker schedules checks and sends one alert per transition',async t=>{
   await listeners.install()
   assert.equal(alarms.get('statusdock-refresh').when, now+1800000)
   await listeners.startup()
+  const view=()=>new Promise(resolve=>listeners.message({type:'view'},{id:'test'},resolve))
+  const snapshot=await view()
+  assert.equal(snapshot.rows[0].due,now+1800000)
   assert.equal(requests.length,2)
   now+=1800000
   await tick()
@@ -71,8 +75,32 @@ test('worker schedules checks and sends one alert per transition',async t=>{
   assert.equal(alarms.size,0)
   assert.equal(badges.at(-1),'')
   assert.equal(notifications.length,2)
+  state.monitoring=true
+  t.mock.method(Math,'random',()=>0.5)
+  await refresh()
+  assert.equal(alarms.get('statusdock-refresh').when,now+1950000)
+  const count=requests.length
+  now+=1800000
+  await tick()
+  await view()
+  assert.equal(requests.length,count)
+  now+=150000
+  await tick()
+  assert.equal(requests.length,count+1)
+  t.mock.method(globalThis,'fetch',async()=>new Response('',{status:429,headers:{'Retry-After':'7200'}}))
+  await refresh()
+  const limited=await refresh()
+  assert.equal(globalThis.fetch.mock.callCount(),2)
+  assert.equal(limited.rows[0].due,now+7350000)
   delete globalThis.chrome
 })
 
 for (const level of ['Operational','Issue','Major issue','Maintenance','Unknown'])
   test('interval for '+level,()=>assert.equal(intervalMinutes(level),level==='Operational'?60:30))
+test('independent jitter is bounded and never shortens the baseline',t=>{
+  const samples=[0,0.99999999,0.5]
+  t.mock.method(Math,'random',()=>samples.shift())
+  assert.equal(nextCheck('Operational',0),3600000)
+  assert.equal(nextCheck('Operational',0),3900000)
+  assert.equal(nextCheck('Major issue',0),1950000)
+})

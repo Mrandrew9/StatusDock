@@ -1,4 +1,4 @@
-import {defaults,evaluate,intervalMinutes} from './monitor.mjs'
+import {defaults,evaluate,nextCheck} from './monitor.mjs'
 import {source,check} from './feeds.mjs'
 
 const alarm = 'statusdock-refresh'
@@ -16,24 +16,25 @@ async function schedule(enabled,checks) {
   await chrome.alarms.create(alarm,{when:Math.min(...times)})
 }
 
-async function scan(automatic=false) {
+async function scan(automatic=false,force=false) {
   const {domains,monitoring,previous,checks} = await storage.get(defaults)
   if (automatic && !monitoring) return schedule(false,{})
   const now = Date.now()
   const rows = await Promise.all(domains.map(async domain=>{
     const cached = checks[domain]
-    if (automatic && cached?.due > now) return {domain,...cached}
+    if (cached?.retryAt>now || (!force && cached?.due>now && cached.checkedAt!=null)) return {domain,...cached}
     const site = source(domain)
     const allowed = await chrome.permissions.contains({origins:[site.origin+'/*']})
     const result = allowed ? await check(site) :
       {level:'Unknown',detail:'Access denied. Remove and add this service to grant access.'}
-    return {domain,...result,due:now + intervalMinutes(result.level)*60000}
+    const checkedAt = Date.now()
+    return {domain,...result,checkedAt,due:nextCheck(result.level,checkedAt,result.retryAt)}
   }))
   const current = await storage.get(defaults)
   if (JSON.stringify(domains)!==JSON.stringify(current.domains) ||
       monitoring!==current.monitoring) return {retry:true}
   const {next,events,badge,color} = evaluate(rows,previous)
-  const deadlines = Object.fromEntries(rows.map(({domain,level,due})=>[domain,{level,due}]))
+  const deadlines = Object.fromEntries(rows.map(({domain,...entry})=>[domain,entry]))
   await storage.set({previous:next,checks:deadlines})
   await schedule(monitoring,deadlines)
   await chrome.action.setBadgeBackgroundColor({color})
@@ -71,7 +72,7 @@ chrome.storage.onChanged.addListener((changes,area)=>{
     })
 })
 chrome.runtime.onMessage.addListener((message,sender,reply)=>{
-  if (message?.type!=='refresh' || sender.id!==chrome.runtime.id) return
-  enqueue(()=>scan()).then(reply,()=>reply({error:true}))
+  if (!['refresh','view'].includes(message?.type) || sender.id!==chrome.runtime.id) return
+  enqueue(()=>scan(false,message.type==='refresh')).then(reply,()=>reply({error:true}))
   return true
 })

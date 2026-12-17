@@ -2,7 +2,7 @@ import {source} from './feeds.mjs'
 const select = id => document.querySelector(id)
 const input = select('#domain'), hint = select('#hint'), refresh = select('#refresh')
 const list = select('#list'), summary = select('#summary'), time = select('#time')
-import {defaults,intervalMinutes} from './monitor.mjs'
+import {defaults} from './monitor.mjs'
 const monitor = select('#monitor'), alerts = select('#alerts')
 const notificationPermission = {permissions:['notifications']}
 let {domains,monitoring,alerts:enabled} = await chrome.storage.local.get(defaults)
@@ -45,7 +45,7 @@ async function save(next) {
   update()
 }
 
-async function update() {
+async function update(force=false) {
   const run = ++generation
   list.replaceChildren()
   refresh.disabled = true
@@ -53,7 +53,7 @@ async function update() {
   time.textContent = ''
   let response
   try {
-    response = await chrome.runtime.sendMessage({type:'refresh'})
+    response = await chrome.runtime.sendMessage({type:force?'refresh':'view'})
   } catch { response = null }
   if (run!==generation) return
   refresh.disabled = false
@@ -85,14 +85,16 @@ async function update() {
     row.append(initials,text,status,remove)
     list.append(row)
     status.dataset.level = status.textContent = result.level
-    if (monitor.checked) text.append(element('small','Every '+intervalMinutes(result.level)+' min'))
+    const clock = ms=>new Date(ms).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})
+    if (result.checkedAt) text.append(element('small','Checked '+clock(result.checkedAt)))
+    if (monitor.checked && result.due) text.append(element('small','Next '+clock(result.due)))
     if (result.detail) text.append(element('small',result.detail))
     return result.level
   })
   const ok = results.filter(x=>x==='Operational').length
   summary.textContent = !results.length ? 'Add your first service' :
     ok===results.length ? 'All services operational' : ok+' of '+results.length+' operational'
-  time.textContent = results.length ? 'Checked at '+new Date().toLocaleTimeString() : ''
+  time.textContent = results.length ? monitor.checked ? 'Automatic checks · 60–65 min healthy, 30–35 min otherwise' : 'Automatic checks paused' : ''
   refresh.disabled = false
 }
 select('form').onsubmit = async event=>{
@@ -111,5 +113,5 @@ select('form').onsubmit = async event=>{
     hint.textContent = error instanceof TypeError ? 'Enter a valid status domain.' : error.message
   } finally { add.disabled = false }
 }
-refresh.onclick = update
+refresh.onclick = ()=>update(true)
 update()
