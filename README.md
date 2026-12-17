@@ -57,3 +57,9 @@ The incident history, domain list, preferences and latest results including inci
 
 ## Development
 Requires Chrome 120 or later. No build step. Run `node --test` with Node 22 or newer. To check manually, reopen after adding a site, verify duplicate prevention, try Refresh offline and remove a site. Package only the contents of extension/ for distribution.
+
+## Review build 0.5.1
+
+Monitoring supports up to 200 services. At most eight feed checks run simultaneously per installation. Responses over 2 MiB are rejected and individual cached summaries over 24 KiB retain only the overall status and a link to the service. If local storage runs out of space, StatusDock retries with the 50 most recent observations. A failed scheduled scan retries after 5–10 minutes. Opening a current cached view does not rewrite history.
+
+Run the browser smoke test in a disposable development checkout with Node 22 or newer and Playwright installed. Run `npx playwright install chromium`, then `node checks/desktop.mjs` from the project root in a desktop session. The test uses a temporary Chromium profile. Managed policy deployment, native notification delivery and live vendor accuracy require separate verification.

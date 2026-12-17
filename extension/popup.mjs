@@ -1,3 +1,4 @@
+import {maxServices} from './limits.mjs'
 import {renderJournal} from './journal.mjs'
 import {source} from './feeds.mjs'
 const select = id => document.querySelector(id)
@@ -64,6 +65,7 @@ async function save(next) {
 async function update(force=false) {
   clearTimeout(pendingTimer)
   const run = ++generation
+  select('#add').disabled=true
   list.replaceChildren()
   refresh.disabled = true
   summary.textContent = 'Checking services…'
@@ -74,6 +76,7 @@ async function update(force=false) {
   } catch { response = null }
   if (run!==generation) return
   refresh.disabled = false
+  select('#add').disabled=false
   if (!response?.rows) {
     showView('services')
     summary.textContent = 'Check unavailable. Please refresh.'
@@ -144,6 +147,7 @@ select('form').onsubmit = async event=>{
   const add = select('#add')
   add.disabled = true
   try {
+    if (domains.length>=maxServices) throw Error('Limit of 200 services reached.')
     const site = source(input.value)
     if (domains.includes(site.domain)) throw Error('Already tracking '+site.name+'.')
     if (!site.slack && !await chrome.permissions.request(permission(site)))

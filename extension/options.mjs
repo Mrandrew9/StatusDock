@@ -75,6 +75,7 @@ $('apply').onclick=async()=>{
   if (!data) return
   $('apply').disabled=true
   try {
+    mergeConfig(state,data)
     const origins=data.domains.map(source).filter(site=>!site.slack).map(site=>site.origin+'/*')
     const permissions=data.alerts && !state.blocked ? ['notifications'] : []
     if ((origins.length || permissions.length) && !await chrome.permissions.request({origins,permissions}))

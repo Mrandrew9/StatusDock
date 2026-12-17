@@ -1,3 +1,4 @@
+import {mapLimited} from './limits.mjs'
 import {settings,muted} from './operations.mjs'
 import {record} from './history.mjs'
 import {evaluate,nextCheck,deferCheck} from './monitor.mjs'
@@ -22,7 +23,13 @@ async function scan(automatic=false,force=false,startup=false) {
   const {domains,monitoring,previous,checks} = await settings()
   if (automatic && !monitoring) return schedule(false,{})
   const now = Date.now()
-  const rows = await Promise.all(domains.map(async domain=>{
+  // A popup view of a fresh cache needs no network, history rewrite or alarm reset.
+  if (!automatic && !force && domains.length===Object.keys(checks).length &&
+      domains.every(domain=>checks[domain]?.due>now && !(checks[domain].pending && !monitoring))) {
+    const {history,groups}=await storage.get({history:[],groups:{}})
+    return {rows:domains.map(domain=>({domain,...checks[domain]})),history,groups,monitoring}
+  }
+  const rows = await mapLimited(domains,async domain=>{
     const cached = checks[domain]
     const deferred = deferCheck(cached,now,{monitoring,force,startup})
     if (deferred) return {domain,...deferred}
@@ -32,15 +39,22 @@ async function scan(automatic=false,force=false,startup=false) {
       {level:'Unknown',detail:'Access denied. Remove and add this service to grant access.'}
     const checkedAt = Date.now()
     return {domain,...result,checkedAt,due:nextCheck(result.level,checkedAt,result.retryAt)}
-  }))
+  })
   const current = await settings({history:[]})
   if (JSON.stringify(domains)!==JSON.stringify(current.domains) ||
       monitoring!==current.monitoring) return {retry:true}
   const {next,events,badge,color} = evaluate(rows,previous)
   const deadlines = Object.fromEntries(rows.map(({domain,...entry})=>[domain,entry]))
   const history = record(current.history,rows,Date.now())
-  await storage.set({previous:next,checks:deadlines,history})
   await schedule(monitoring,deadlines)
+  try {
+    await storage.set({previous:next,checks:deadlines,history})
+  } catch (error) {
+    // Preserve deadlines if the optional journal has reached the storage quota.
+    if (!/quota/i.test(error.message)) throw error
+    await storage.set({previous:next,checks:deadlines,history:history.slice(0,50)})
+    history.splice(50)
+  }
   await chrome.action.setBadgeBackgroundColor({color})
   await chrome.action.setBadgeText({text:monitoring ? badge : ''})
   if (monitoring && current.alerts && !muted(current.quiet) && events.length &&
@@ -64,7 +78,13 @@ async function initialize() {
 chrome.runtime.onInstalled.addListener(()=>enqueue(initialize))
 chrome.runtime.onStartup.addListener(()=>enqueue(initialize))
 chrome.alarms.onAlarm.addListener(event=>{
-  if (event.name===alarm) return enqueue(()=>scan(true))
+  if (event.name===alarm) return enqueue(async()=>{
+    try { return await scan(true) }
+    catch (error) {
+      await chrome.alarms.create(alarm,{delayInMinutes:5+Math.random()*5})
+      throw error
+    }
+  })
 })
 chrome.storage.onChanged.addListener((changes,area)=>{
   if (area==='managed' || (area==='local' && changes.monitoring))

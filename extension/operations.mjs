@@ -1,3 +1,4 @@
+import {maxServices} from './limits.mjs'
 import {source} from './feeds.mjs'
 import {defaults} from './monitor.mjs'
 
@@ -32,7 +33,7 @@ export function config({domains,groups,quiet,monitoring,alerts}) {
 }
 export function parseConfig(raw) {
   const data=JSON.parse(raw)
-  if (data?.format!=='StatusDock/1' || !Array.isArray(data.services) || data.services.length>200 ||
+  if (data?.format!=='StatusDock/1' || !Array.isArray(data.services) || data.services.length>maxServices ||
       !validQuiet(data.quiet) || typeof data.monitoring!=='boolean' || typeof data.alerts!=='boolean')
     throw Error('Invalid StatusDock settings or over 200 services.')
   const domains=[],groups={}
@@ -49,6 +50,7 @@ export function parseConfig(raw) {
 export function mergeConfig(current,incoming) {
   const update={domains:[...new Set([...current.domains,...incoming.domains])],
     groups:{...current.groups,...incoming.groups}}
+  if (update.domains.length>maxServices) throw Error('Import would exceed 200 services.')
   if (!current.locked) update.monitoring=incoming.monitoring
   if (!current.quietLocked) update.quiet=incoming.quiet
   if (!current.blocked) update.alerts=incoming.alerts

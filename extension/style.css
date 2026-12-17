@@ -54,3 +54,9 @@ nav [aria-pressed=true]{opacity:1;border-bottom:3px solid #548eff}
 #list h3{margin:7px 0;font-size:13px;overflow-wrap:anywhere}
 #journal button,article button.copy{margin-top:7px;font-size:12px;font-weight:600;background:#e4edff;color:#184899;border:0;padding:6px 9px}
 textarea{width:100%}
+header{gap:7px;padding-inline:12px}
+header button{white-space:nowrap;padding-inline:8px}
+header h1{font-size:18px}
+#list{max-height:176px}
+article span{white-space:nowrap}
+@media(prefers-color-scheme:dark){#journal button{background:#304464;color:#e5efff}}
