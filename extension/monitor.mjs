@@ -1,4 +1,4 @@
-export const defaults = {domains:['slack-status.com'], previous:{}, monitoring:true, alerts:false}
+export const defaults = {domains:['slack-status.com'], previous:{}, checks:{}, monitoring:true, alerts:false}
 const problem = level => ['Issue','Major issue'].includes(level)
 
 export function evaluate(rows, previous) {
@@ -26,4 +26,8 @@ export function evaluate(rows, previous) {
   }
   return {next,events,badge:count ? String(count) : unknown ? '?' : '',
     color:major ? '#b42336' : count ? '#975100' : '#536580'}
+}
+
+export function intervalMinutes(level) {
+  return level === 'Operational' ? 60 : 30
 }

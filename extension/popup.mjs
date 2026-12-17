@@ -2,7 +2,7 @@ import {source} from './feeds.mjs'
 const select = id => document.querySelector(id)
 const input = select('#domain'), hint = select('#hint'), refresh = select('#refresh')
 const list = select('#list'), summary = select('#summary'), time = select('#time')
-import {defaults} from './monitor.mjs'
+import {defaults,intervalMinutes} from './monitor.mjs'
 const monitor = select('#monitor'), alerts = select('#alerts')
 const notificationPermission = {permissions:['notifications']}
 let {domains,monitoring,alerts:enabled} = await chrome.storage.local.get(defaults)
@@ -85,6 +85,7 @@ async function update() {
     row.append(initials,text,status,remove)
     list.append(row)
     status.dataset.level = status.textContent = result.level
+    if (monitor.checked) text.append(element('small','Every '+intervalMinutes(result.level)+' min'))
     if (result.detail) text.append(element('small',result.detail))
     return result.level
   })

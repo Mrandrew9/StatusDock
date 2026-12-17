@@ -1,4 +1,4 @@
-import {defaults,evaluate} from './monitor.mjs'
+import {defaults,evaluate,intervalMinutes} from './monitor.mjs'
 import {source,check} from './feeds.mjs'
 
 const alarm = 'statusdock-refresh'
@@ -9,27 +9,33 @@ function enqueue(task) {
   queue = result.catch(error=>console.error('StatusDock check failed',error))
   return result
 }
-async function schedule(enabled) {
-  if (!enabled) return chrome.alarms.clear(alarm)
-  if (!await chrome.alarms.get(alarm))
-    await chrome.alarms.create(alarm,{periodInMinutes:5})
+async function schedule(enabled,checks) {
+  const times = Object.values(checks).map(entry=>entry.due)
+  if (!enabled || !times.length) return chrome.alarms.clear(alarm)
+  // Replace the previous alarm with the earliest outstanding deadline.
+  await chrome.alarms.create(alarm,{when:Math.min(...times)})
 }
 
 async function scan(automatic=false) {
-  const {domains,monitoring,previous} = await storage.get(defaults)
-  if (automatic && !monitoring) return
+  const {domains,monitoring,previous,checks} = await storage.get(defaults)
+  if (automatic && !monitoring) return schedule(false,{})
+  const now = Date.now()
   const rows = await Promise.all(domains.map(async domain=>{
+    const cached = checks[domain]
+    if (automatic && cached?.due > now) return {domain,...cached}
     const site = source(domain)
     const allowed = await chrome.permissions.contains({origins:[site.origin+'/*']})
     const result = allowed ? await check(site) :
       {level:'Unknown',detail:'Access denied. Remove and add this service to grant access.'}
-    return {domain,...result}
+    return {domain,...result,due:now + intervalMinutes(result.level)*60000}
   }))
   const current = await storage.get(defaults)
   if (JSON.stringify(domains)!==JSON.stringify(current.domains) ||
       monitoring!==current.monitoring) return {retry:true}
   const {next,events,badge,color} = evaluate(rows,previous)
-  await storage.set({previous:next})
+  const deadlines = Object.fromEntries(rows.map(({domain,level,due})=>[domain,{level,due}]))
+  await storage.set({previous:next,checks:deadlines})
+  await schedule(monitoring,deadlines)
   await chrome.action.setBadgeBackgroundColor({color})
   await chrome.action.setBadgeText({text:monitoring ? badge : ''})
   if (monitoring && current.alerts && events.length &&
@@ -48,21 +54,20 @@ async function scan(automatic=false) {
 }
 
 async function initialize() {
-  const {monitoring} = await storage.get(defaults)
-  await schedule(monitoring)
   await scan(true)
 }
 chrome.runtime.onInstalled.addListener(()=>enqueue(initialize))
 chrome.runtime.onStartup.addListener(()=>enqueue(initialize))
 chrome.alarms.onAlarm.addListener(event=>{
-  if (event.name===alarm) enqueue(()=>scan(true))
+  if (event.name===alarm) return enqueue(()=>scan(true))
 })
 chrome.storage.onChanged.addListener((changes,area)=>{
   if (area==='local' && changes.monitoring)
     enqueue(async()=>{
       const {monitoring} = await storage.get(defaults)
-      await schedule(monitoring)
-      if (!monitoring) await chrome.action.setBadgeText({text:''})
+      if (monitoring) return scan(true)
+      await schedule(false,{})
+      await chrome.action.setBadgeText({text:''})
     })
 })
 chrome.runtime.onMessage.addListener((message,sender,reply)=>{

@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {evaluate} from './extension/monitor.mjs'
+import {evaluate,intervalMinutes} from './extension/monitor.mjs'
 
 const run = (level,old)=>evaluate([{domain:'a',level}],{a:old})
 for (const [old,level,event] of [
@@ -23,7 +23,11 @@ test('badge counts affected services only',()=>{
 test('worker schedules checks and sends one alert per transition',async t=>{
   const listeners={}, badges=[], notifications=[], alarms=new Map()
   const listen=key=>({addListener:fn=>listeners[key]=fn})
-  const state={alerts:true}
+  const state={alerts:true,domains:['slack-status.com','www.githubstatus.com']}
+  let now=1800000000000
+  t.mock.method(Date,'now',()=>now)
+  const requests=[]
+  const tick=()=>listeners.alarm({name:'statusdock-refresh'})
   globalThis.chrome={
     storage:{local:{get:async defaults=>({...defaults,...state}),set:async data=>Object.assign(state,data)},onChanged:listen('change')},
     runtime:{id:'test',onInstalled:listen('install'),onStartup:listen('startup'),onMessage:listen('message'),getURL:x=>x},
@@ -33,17 +37,32 @@ test('worker schedules checks and sends one alert per transition',async t=>{
     action:{setBadgeText:async ({text})=>badges.push(text),setBadgeBackgroundColor:async()=>{}}
   }
   let issue=true
-  t.mock.method(globalThis,'fetch',async()=>Response.json(issue?{status:'active',active_incidents:[{type:'incident'}]}:{status:'ok',active_incidents:[]}))
+  t.mock.method(globalThis,'fetch',async url=>{
+    requests.push(new URL(url).hostname)
+    if (url.includes('githubstatus')) return Response.json({status:{indicator:'none'},incidents:[]})
+    return Response.json(issue?{status:'active',active_incidents:[{type:'incident'}]}:{status:'ok',active_incidents:[]})})
   await import('./extension/worker.mjs')
   const refresh=()=>new Promise(resolve=>listeners.message({type:'refresh'},{id:'test'},resolve))
   await listeners.install()
-  assert.equal(alarms.get('statusdock-refresh').periodInMinutes,5)
-  listeners.alarm({name:'statusdock-refresh'})
-  await refresh()
+  assert.equal(alarms.get('statusdock-refresh').when, now+1800000)
+  await listeners.startup()
+  assert.equal(requests.length,2)
+  now+=1800000
+  await tick()
+  assert.deepEqual(requests.slice(2),['slack-status.com'])
+  assert.equal(alarms.get('statusdock-refresh').when,now+1800000)
   assert.equal(badges.at(-1),'1')
   assert.equal(notifications.length,1)
   issue=false
+  now+=1800000
+  await tick()
+  assert.deepEqual(requests.slice(3),['slack-status.com','www.githubstatus.com'])
+  assert.equal(alarms.get('statusdock-refresh').when,now+3600000)
+  now+=1800000
+  await tick()
+  assert.equal(requests.length,5)
   await refresh()
+  assert.equal(requests.length,7)
   assert.equal(notifications[1],'Slack · Recovered')
   state.monitoring=false
   listeners.change({monitoring:{}},'local')
@@ -54,3 +73,6 @@ test('worker schedules checks and sends one alert per transition',async t=>{
   assert.equal(notifications.length,2)
   delete globalThis.chrome
 })
+
+for (const level of ['Operational','Issue','Major issue','Maintenance','Unknown'])
+  test('interval for '+level,()=>assert.equal(intervalMinutes(level),level==='Operational'?60:30))
