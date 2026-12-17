@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "StatusDock",
   "description": "Check Slack and compatible public status pages from your toolbar.",
-  "version": "0.4.0",
+  "version": "0.5.1",
   "permissions": [
     "storage",
     "alarms"
@@ -27,5 +27,9 @@
   "optional_permissions": [
     "notifications"
   ],
-  "minimum_chrome_version": "120"
+  "minimum_chrome_version": "120",
+  "options_page": "options.html",
+  "storage": {
+    "managed_schema": "policy.json"
+  }
 }

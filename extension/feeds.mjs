@@ -1,9 +1,10 @@
+import {readFeed,boundedResult} from './limits.mjs'
 import {describe} from './history.mjs'
 export function source(input) {
   const raw = input.trim()
   const url = new URL(raw.includes('://') ? raw : 'https://' + raw)
   const host = url.hostname
-  if (url.protocol !== 'https:' || url.username || url.password || url.port ||
+  if (host.length>253 || host.split('.').some(label=>!label || label.length>63 || label.startsWith('-') || label.endsWith('-')) || url.protocol !== 'https:' || url.username || url.password || url.port ||
       !/^[a-z0-9.-]+\.[a-z]{2,}$/.test(host) || url.search || url.hash ||
       !/^\/(api\/v2\/summary\.json|api\/v2\.0\.0\/current)?$/.test(url.pathname))
     throw Error('Enter a public HTTPS status domain, such as www.githubstatus.com.')
@@ -20,6 +21,8 @@ export function parse(data, slack) {
   const indicator = slack ? data.status : data.status?.indicator
   if (!Array.isArray(items) || !(slack ? ['ok','active'] : ['none','minor','major','critical','maintenance']).includes(indicator))
     throw Error('Unrecognized feed')
+  if (items.length>500 || (data.components?.length||0)>5000 || (data.scheduled_maintenances?.length||0)>500)
+    throw Error('Excessive feed entries')
   const maintenance = slack ? [] : (data.scheduled_maintenances ?? []).filter(m=>['in_progress','verifying'].includes(m.status))
   const severe = items.find(i=>slack ? i.type==='outage' : ['major','critical'].includes(i.impact))
   const down = severe || ['major','critical'].includes(indicator)
@@ -44,7 +47,7 @@ export async function check(site) {
       return {level:'Unknown',detail:'Rate limited. Waiting before retrying.',retryAt}
     }
     if (!response.ok) throw Error()
-    return parse(await response.json(),site.slack)
+    return boundedResult(parse(await readFeed(response),site.slack))
   } catch {
     return {level:'Unknown', detail:'Feed unavailable or unsupported. Open the status page to verify.'}
   }

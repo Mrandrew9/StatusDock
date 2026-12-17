@@ -1,0 +1,8 @@
+{
+  "type":"object",
+  "properties":{
+    "AutoCheck":{"type":"boolean","title":"Enforce automatic monitoring"},
+    "DisableAlerts":{"type":"boolean","title":"Block desktop alerts"},
+    "QuietHours":{"type":"string","title":"Quiet hours in local time","description":"HH:MM-HH:MM or an empty string for no quiet hours"}
+  }
+}
