@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {evaluate,intervalMinutes,nextCheck} from './extension/monitor.mjs'
+import {evaluate,intervalMinutes,nextCheck,deferCheck} from './extension/monitor.mjs'
 
 const run = (level,old)=>evaluate([{domain:'a',level}],{a:old})
 for (const [old,level,event] of [
@@ -45,6 +45,12 @@ test('worker schedules checks and sends one alert per transition',async t=>{
   await import('./extension/worker.mjs')
   const refresh=()=>new Promise(resolve=>listeners.message({type:'refresh'},{id:'test'},resolve))
   await listeners.install()
+  assert.equal(requests.length,0)
+  assert.equal(alarms.get('statusdock-refresh').when,now+30000)
+  await refresh()
+  assert.equal(requests.length,0)
+  now+=30000
+  await tick()
   assert.equal(alarms.get('statusdock-refresh').when, now+1800000)
   await listeners.startup()
   const view=()=>new Promise(resolve=>listeners.message({type:'view'},{id:'test'},resolve))
@@ -68,7 +74,10 @@ test('worker schedules checks and sends one alert per transition',async t=>{
   await refresh()
   assert.equal(requests.length,7)
   assert.equal(notifications[1],'Slack · Recovered')
+  await Promise.all([refresh(),refresh(),refresh()])
+  assert.equal(requests.length,7)
   state.monitoring=false
+  now+=61000
   listeners.change({monitoring:{}},'local')
   issue=true
   await refresh()
@@ -76,6 +85,7 @@ test('worker schedules checks and sends one alert per transition',async t=>{
   assert.equal(badges.at(-1),'')
   assert.equal(notifications.length,2)
   state.monitoring=true
+  now+=61000
   t.mock.method(Math,'random',()=>0.5)
   await refresh()
   assert.equal(alarms.get('statusdock-refresh').when,now+1950000)
@@ -87,6 +97,7 @@ test('worker schedules checks and sends one alert per transition',async t=>{
   now+=150000
   await tick()
   assert.equal(requests.length,count+1)
+  now+=61000
   t.mock.method(globalThis,'fetch',async()=>new Response('',{status:429,headers:{'Retry-After':'7200'}}))
   await refresh()
   const limited=await refresh()
@@ -103,4 +114,27 @@ test('independent jitter is bounded and never shortens the baseline',t=>{
   assert.equal(nextCheck('Operational',0),3600000)
   assert.equal(nextCheck('Operational',0),3900000)
   assert.equal(nextCheck('Major issue',0),1950000)
+})
+
+test('first installation and overdue startup draw independent bounded delays',t=>{
+  const samples=[0,0.99999999]
+  t.mock.method(Math,'random',()=>samples.shift())
+  const options={monitoring:true,startup:true}
+  assert.equal(deferCheck(undefined,1000,options).due,31000)
+  assert.equal(deferCheck({due:999},1000,options).due,301000)
+})
+test('wake burst is deferred once and manual refresh keeps the same slot',t=>{
+  t.mock.method(Math,'random',()=>0.5)
+  const options={monitoring:true,force:true}
+  const pending=deferCheck({due:1000},100000,options)
+  assert.equal(pending.due,265000)
+  assert.equal(deferCheck(pending,110000,options),pending)
+  assert.equal(deferCheck(pending,265000,options),null)
+})
+test('manual refresh cannot bypass randomized rate limit delay',()=>{
+  const cached={retryAt:100000,due:200000,checkedAt:0}
+  assert.equal(deferCheck(cached,150000,{monitoring:true,force:true}),cached)
+})
+test('manual mode needs no alarm for a first check',()=>{
+  assert.equal(deferCheck(undefined,1000,{monitoring:false}),null)
 })

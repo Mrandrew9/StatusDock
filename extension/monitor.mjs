@@ -37,3 +37,18 @@ export function nextCheck(level,now,retryAt=0) {
   const jitter = Math.floor(Math.random()*300001)
   return Math.max(now + intervalMinutes(level)*60000,retryAt) + jitter
 }
+
+// Keep a pending slot stable across popup opens, concurrent refreshes and restarts.
+// Chrome may deliver many missed alarms together after a device wakes.
+export function deferCheck(cached,now,{monitoring,force,startup}) {
+  if (cached?.due > now) {
+    if (cached.pending) return monitoring ? cached : null
+    if (!force || cached.retryAt || now-cached.checkedAt < 60000) return cached
+  }
+  if (monitoring && (!cached || startup || now-cached.due > 60000)) {
+    const delay = 30000 + Math.floor(Math.random()*270001)
+    return {level:'Unknown',pending:true,due:now+delay,
+      detail:cached ? 'Waiting for a staggered recheck.' : 'First check scheduled.'}
+  }
+  return null
+}

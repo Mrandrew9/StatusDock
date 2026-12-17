@@ -31,6 +31,7 @@ alerts.onchange = async ()=>{
   }
 }
 let generation = 0
+let pendingTimer
 const permission = site => ({origins:[site.origin+'/*']})
 
 function element(tag, text='') {
@@ -46,6 +47,7 @@ async function save(next) {
 }
 
 async function update(force=false) {
+  clearTimeout(pendingTimer)
   const run = ++generation
   list.replaceChildren()
   refresh.disabled = true
@@ -61,6 +63,12 @@ async function update(force=false) {
     summary.textContent = 'Check unavailable. Please refresh.'
     return
   }
+  const pending = response.rows.filter(row=>row.pending)
+  if (pending.length) {
+    const due = Math.min(...pending.map(row=>row.due))
+    pendingTimer = setTimeout(()=>update(),Math.max(1000,due-Date.now()+500))
+  }
+  if (force) hint.textContent = 'Scheduled checks and rate limits are preserved. Recent results are reused for 60 seconds.'
   domains = response.rows.map(row=>row.domain)
   const results = response.rows.map(result=>{
     const domain = result.domain
@@ -84,8 +92,8 @@ async function update(force=false) {
     initials.setAttribute('aria-hidden','true')
     row.append(initials,text,status,remove)
     list.append(row)
-    status.dataset.level = status.textContent = result.level
-    const clock = ms=>new Date(ms).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})
+    status.dataset.level = status.textContent = result.pending ? 'Scheduled' : result.level
+    const clock = ms=>new Date(ms).toLocaleTimeString([],{hour:'numeric',minute:'2-digit',second:'2-digit'})
     if (result.checkedAt) text.append(element('small','Checked '+clock(result.checkedAt)))
     if (monitor.checked && result.due) text.append(element('small','Next '+clock(result.due)))
     if (result.detail) text.append(element('small',result.detail))
@@ -93,6 +101,7 @@ async function update(force=false) {
   })
   const ok = results.filter(x=>x==='Operational').length
   summary.textContent = !results.length ? 'Add your first service' :
+    pending.length===results.length ? 'Waiting for scheduled checks' :
     ok===results.length ? 'All services operational' : ok+' of '+results.length+' operational'
   time.textContent = results.length ? monitor.checked ? 'Automatic checks · 60–65 min healthy, 30–35 min otherwise' : 'Automatic checks paused' : ''
   refresh.disabled = false

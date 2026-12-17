@@ -1,4 +1,4 @@
-import {defaults,evaluate,nextCheck} from './monitor.mjs'
+import {defaults,evaluate,nextCheck,deferCheck} from './monitor.mjs'
 import {source,check} from './feeds.mjs'
 
 const alarm = 'statusdock-refresh'
@@ -16,13 +16,14 @@ async function schedule(enabled,checks) {
   await chrome.alarms.create(alarm,{when:Math.min(...times)})
 }
 
-async function scan(automatic=false,force=false) {
+async function scan(automatic=false,force=false,startup=false) {
   const {domains,monitoring,previous,checks} = await storage.get(defaults)
   if (automatic && !monitoring) return schedule(false,{})
   const now = Date.now()
   const rows = await Promise.all(domains.map(async domain=>{
     const cached = checks[domain]
-    if (cached?.retryAt>now || (!force && cached?.due>now && cached.checkedAt!=null)) return {domain,...cached}
+    const deferred = deferCheck(cached,now,{monitoring,force,startup})
+    if (deferred) return {domain,...deferred}
     const site = source(domain)
     const allowed = await chrome.permissions.contains({origins:[site.origin+'/*']})
     const result = allowed ? await check(site) :
@@ -55,7 +56,7 @@ async function scan(automatic=false,force=false) {
 }
 
 async function initialize() {
-  await scan(true)
+  await scan(true,false,true)
 }
 chrome.runtime.onInstalled.addListener(()=>enqueue(initialize))
 chrome.runtime.onStartup.addListener(()=>enqueue(initialize))
