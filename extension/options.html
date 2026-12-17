@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>StatusDock settings</title>
+<link rel="stylesheet" href="options.css">
+<main>
+<header><img src="icon.png" width="40" height="40" alt=""><div>StatusDock <h1>IT operations</h1></div></header>
+<p id="policy" hidden></p>
+<form>
+<section>
+<h2>Service groups</h2>
+<p>Use the same name to group services in the popup. Leave blank for ungrouped services.</p>
+<div id="groups"></div>
+</section>
+<section>
+<h2>Quiet hours</h2>
+<p>Silence desktop alerts daily in local time. Monitoring and history continue. Missed alerts are not replayed.</p>
+<label><input id="quiet" type="checkbox"> Enable quiet hours</label>
+<div class="row"><label>From <input id="start" type="time" value="22:00"></label>
+<label>Until <input id="end" type="time" value="07:00"></label></div>
+<button>Save changes</button>
+</section>
+</form>
+<section>
+<h2>Transfer settings</h2>
+<p>Export saved services, groups, auto-check, alert preferences and quiet hours. History and permissions stay on this device.</p>
+<button id="export">Export JSON</button> <button id="choose">Import JSON</button>
+<input id="file" type="file" accept=".json,application/json" hidden>
+<div id="review" hidden><h3>Review before importing</h3>
+<p>Import keeps your existing services, updates matching groups and replaces unlocked preferences. Approve only trusted status domains.</p>
+<pre id="preview"></pre>
+<button id="apply">Approve and import</button> <button id="cancel">Cancel</button></div>
+</section>
+<p role="status" id="notice"></p>
+</main>
+<script type="module" src="options.mjs"></script>
+</html>

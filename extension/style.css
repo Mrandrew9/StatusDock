@@ -50,3 +50,7 @@ nav [aria-pressed=true]{opacity:1;border-bottom:3px solid #548eff}
 #journal ol{font-size:12px;padding-left:17px;line-height:1.7}
 #list{max-height:190px}
 @media(prefers-color-scheme:dark){#journal a{color:#94bcff}}
+#options{background:transparent;color:white;border-color:#43526b}
+#list h3{margin:7px 0;font-size:13px;overflow-wrap:anywhere}
+#journal button,article button.copy{margin-top:7px;font-size:12px;font-weight:600;background:#e4edff;color:#184899;border:0;padding:6px 9px}
+textarea{width:100%}

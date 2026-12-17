@@ -3,15 +3,18 @@ import {source} from './feeds.mjs'
 const select = id => document.querySelector(id)
 const input = select('#domain'), hint = select('#hint'), refresh = select('#refresh')
 const list = select('#list'), summary = select('#summary'), time = select('#time')
-import {defaults} from './monitor.mjs'
+import {settings,copyButton} from './operations.mjs'
 const monitor = select('#monitor'), alerts = select('#alerts')
 const notificationPermission = {permissions:['notifications']}
-let {domains,monitoring,alerts:enabled} = await chrome.storage.local.get(defaults)
+let {domains,monitoring,alerts:enabled,locked,blocked} = await settings()
+select('#options').onclick=()=>chrome.runtime.openOptionsPage()
+monitor.disabled=locked
+if (locked || blocked) hint.textContent='Some controls are managed by your organization.'
 monitor.checked = monitoring
 alerts.checked = enabled && await chrome.permissions.contains(notificationPermission)
-alerts.disabled = !monitor.checked
+alerts.disabled = blocked || !monitor.checked
 monitor.onchange = async ()=>{
-  alerts.disabled = !monitor.checked
+  alerts.disabled = blocked || !monitor.checked
   await chrome.storage.local.set({monitoring:monitor.checked})
   update()
 }
@@ -85,7 +88,14 @@ async function update(force=false) {
   }
   if (force) hint.textContent = 'Scheduled checks and rate limits are preserved. Recent results are reused for 60 seconds.'
   domains = response.rows.map(row=>row.domain)
-  const results = response.rows.map(result=>{
+  const group = row=>response.groups?.[row.domain] || ''
+  const grouped = response.rows.some(group)
+  let heading
+  const results = [...response.rows].sort((a,b)=>group(a).localeCompare(group(b))).map(result=>{
+    if (grouped && heading!==group(result)) {
+      heading=group(result)
+      list.append(element('h3',heading || 'Ungrouped'))
+    }
     const domain = result.domain
     const site = source(domain)
     const row = element('article'), text = element('div'), link = element('a',site.name)
@@ -113,6 +123,13 @@ async function update(force=false) {
     if (monitor.checked && result.due) text.append(element('small','Next '+clock(result.due)))
     if (result.components?.length) text.append(element('small','Affected: '+result.components.join(', ')))
     if (result.detail) text.append(element('small',result.detail))
+    const active=(response.history||[]).filter(i=>!i.closed && i.domain===domain)
+    if (active.length===1) text.append(copyButton(active[0],result,monitor.checked))
+    if (active.length>1) {
+      const more=element('button','View incidents')
+      more.onclick=()=>showView('history')
+      text.append(more)
+    }
     return result.level
   })
   const ok = results.filter(x=>x==='Operational').length

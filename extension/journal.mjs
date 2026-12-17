@@ -1,3 +1,4 @@
+import {csv,download,copyButton} from './operations.mjs'
 import {source} from './feeds.mjs'
 import {duration} from './history.mjs'
 
@@ -10,7 +11,7 @@ function node(tag,label='') {
   return item
 }
 
-export function renderJournal(panel,view,{rows,history=[]}) {
+export function renderJournal(panel,view,{rows,history=[],monitoring=true,groups={}}) {
   const calendar=view==='calendar'
   const now=Date.now()
   const items=calendar ? rows.flatMap(row=>(row.maintenance || [])
@@ -20,6 +21,11 @@ export function renderJournal(panel,view,{rows,history=[]}) {
   panel.append(node('h2',calendar?'Maintenance calendar':'Incident history'),
     node('small',calendar?'Vendor schedules in local time. Check the service page for changes.':
       'Last 30 days · Local time · Duration runs from first to last sighting.'))
+  if (!calendar && history.length) {
+    const exportButton=node('button','Export CSV')
+    exportButton.onclick=()=>download('StatusDock-history.csv','\uFEFF'+csv(history,groups),'text/csv;charset=utf-8')
+    panel.append(exportButton)
+  }
   if (!items.length) panel.append(node('p',calendar?'No maintenance windows in the latest feeds.':'No incidents observed yet.'))
   for (const item of items) {
     const site=source(item.domain)
@@ -41,7 +47,7 @@ export function renderJournal(panel,view,{rows,history=[]}) {
       const list=node('ol')
       for (const step of item.steps) list.append(node('li',stamp(step.at)+' · '+step.stage))
       details.append(node('summary','Timeline'),list)
-      block.append(details)
+      block.append(details,copyButton(item,latest,monitoring))
     }
     panel.append(block)
   }

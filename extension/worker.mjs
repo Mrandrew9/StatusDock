@@ -1,5 +1,6 @@
+import {settings,muted} from './operations.mjs'
 import {record} from './history.mjs'
-import {defaults,evaluate,nextCheck,deferCheck} from './monitor.mjs'
+import {evaluate,nextCheck,deferCheck} from './monitor.mjs'
 import {source,check} from './feeds.mjs'
 
 const alarm = 'statusdock-refresh'
@@ -18,7 +19,7 @@ async function schedule(enabled,checks) {
 }
 
 async function scan(automatic=false,force=false,startup=false) {
-  const {domains,monitoring,previous,checks} = await storage.get(defaults)
+  const {domains,monitoring,previous,checks} = await settings()
   if (automatic && !monitoring) return schedule(false,{})
   const now = Date.now()
   const rows = await Promise.all(domains.map(async domain=>{
@@ -32,7 +33,7 @@ async function scan(automatic=false,force=false,startup=false) {
     const checkedAt = Date.now()
     return {domain,...result,checkedAt,due:nextCheck(result.level,checkedAt,result.retryAt)}
   }))
-  const current = await storage.get({...defaults,history:[]})
+  const current = await settings({history:[]})
   if (JSON.stringify(domains)!==JSON.stringify(current.domains) ||
       monitoring!==current.monitoring) return {retry:true}
   const {next,events,badge,color} = evaluate(rows,previous)
@@ -42,7 +43,7 @@ async function scan(automatic=false,force=false,startup=false) {
   await schedule(monitoring,deadlines)
   await chrome.action.setBadgeBackgroundColor({color})
   await chrome.action.setBadgeText({text:monitoring ? badge : ''})
-  if (monitoring && current.alerts && events.length &&
+  if (monitoring && current.alerts && !muted(current.quiet) && events.length &&
       await chrome.permissions.contains({permissions:['notifications']})) {
     for (const {domain,level} of events) {
       const {name,origin} = source(domain)
@@ -54,7 +55,7 @@ async function scan(automatic=false,force=false,startup=false) {
       }).catch(error=>console.warn('Notification failed',error))
     }
   }
-  return {rows,history}
+  return {rows,history,monitoring,groups:current.groups}
 }
 
 async function initialize() {
@@ -66,9 +67,9 @@ chrome.alarms.onAlarm.addListener(event=>{
   if (event.name===alarm) return enqueue(()=>scan(true))
 })
 chrome.storage.onChanged.addListener((changes,area)=>{
-  if (area==='local' && changes.monitoring)
+  if (area==='managed' || (area==='local' && changes.monitoring))
     enqueue(async()=>{
-      const {monitoring} = await storage.get(defaults)
+      const {monitoring} = await settings()
       if (monitoring) return scan(true)
       await schedule(false,{})
       await chrome.action.setBadgeText({text:''})

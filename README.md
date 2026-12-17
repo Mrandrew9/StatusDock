@@ -7,7 +7,29 @@ A Chrome Manifest V3 toolbar popup for checking vendor-reported service health.
 2. Enable Developer mode, choose Load unpacked and select the extension folder containing manifest.json.
 3. Pin StatusDock and open it. Slack is included. Add www.githubstatus.com and allow access to that host. Click a service name for the original page. Use × to remove it.
 
-## Incident history and maintenance in v0.4.0
+## IT operations in v0.5.0
+
+- **Copy update** on a service or History entry prepares a plain-text incident update for Slack, Teams, email or a ticket. Review it before pasting. All times in copied updates and CSV files are UTC. If clipboard access fails, select the text in the fallback box. Nothing is posted automatically.
+- **History → Export CSV** downloads all retained incidents with current group names, components, timestamps, closure reason and timeline. Treat the file as internal data.
+- **Settings → Service groups** assigns one optional group per service. Matching names appear together on the Services tab. Save before exporting.
+- **Settings → Quiet hours** silences desktop notifications on a daily local schedule, including overnight ranges. Checks, badges and history continue. The end time is exclusive and suppressed alerts are not replayed.
+- **Settings → Export JSON** saves the service list, groups, effective monitoring and alert preferences and quiet hours. Files contain no history or permission grants. **Import JSON** previews up to 200 services in a file up to 128 KiB. Review domains and preferences, then approve the Chrome request. Import merges services, updates matching group names and replaces unlocked preferences. Existing services and history remain. Only import files from trusted sources.
+
+### Managed Chrome installations
+
+Configure these optional extension policies for the installed extension ID. The schema is in `extension/policy.json`. Example policy values follow.
+
+```json
+{
+  "AutoCheck": true,
+  "DisableAlerts": false,
+  "QuietHours": "22:00-07:00"
+}
+```
+
+AutoCheck locks automatic checks on or off. Manual refresh remains available. DisableAlerts set to true prevents desktop notifications. False leaves the choice to the user. QuietHours locks a valid 24-hour local range, or an empty string to enforce no quiet hours. Invalid ranges are ignored. Omit a key to leave control with the user. Policy does not grant host access or notification permissions. Verify effective values in chrome://policy and reopen Settings.
+
+## Incident history and maintenance
 
 - **Services** shows affected components when vendors include them in Slack or Statuspage feeds.
 - **History** lists incidents observed since installation or update. Expand **Timeline** to see stage changes captured during checks. First and last sightings are local check times. An incident seen once has no measurable duration. The observed span can include gaps in coverage. The vendor page is the best source for exact times.
