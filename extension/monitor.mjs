@@ -7,11 +7,16 @@ export function evaluate(rows, previous) {
   let count = 0
   let unknown = false
   let major = false
-  for (const {domain,level} of rows) {
+  for (const {domain,level,pending} of rows) {
     const before = previous[domain]
     if (level === 'Unknown') {
-      unknown = true
       if (before) next[domain] = before
+      // A scheduled check is not a failed feed: keep the last confirmed state on the badge.
+      if (!pending) unknown = true
+      else if (problem(before)) {
+        count++
+        major ||= before === 'Major issue'
+      }
       continue
     }
     if (problem(level)) {

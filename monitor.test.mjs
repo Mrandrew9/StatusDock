@@ -142,3 +142,10 @@ test('manual refresh cannot bypass randomized rate limit delay',()=>{
 test('manual mode needs no alarm for a first check',()=>{
   assert.equal(deferCheck(undefined,1000,{monitoring:false}),null)
 })
+test('scheduled checks do not show a question mark or drop a known issue',()=>{
+  assert.equal(evaluate([{domain:'a',level:'Unknown',pending:true}],{}).badge,'')
+  const held=evaluate([{domain:'a',level:'Unknown',pending:true}],{a:'Major issue'})
+  assert.equal(held.badge,'1')
+  assert.equal(held.color,'#b42336')
+  assert.equal(held.events.length,0)
+})

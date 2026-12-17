@@ -95,6 +95,20 @@ chrome.storage.onChanged.addListener((changes,area)=>{
       await chrome.action.setBadgeText({text:''})
     })
 })
+// Notification IDs are status page origins, so a click opens that page.
+// chrome.notifications only exists once the optional permission is granted.
+let clicksReady = false
+function listenForClicks() {
+  if (clicksReady || !chrome.notifications?.onClicked) return
+  clicksReady = true
+  chrome.notifications.onClicked.addListener(id=>{
+    if (!id.startsWith('https://')) return
+    chrome.tabs?.create({url:id})
+    chrome.notifications.clear(id)
+  })
+}
+listenForClicks()
+chrome.permissions.onAdded?.addListener(listenForClicks)
 chrome.runtime.onMessage.addListener((message,sender,reply)=>{
   if (!['refresh','view'].includes(message?.type) || sender.id!==chrome.runtime.id) return
   enqueue(()=>scan(false,message.type==='refresh')).then(reply,()=>reply({error:true}))
