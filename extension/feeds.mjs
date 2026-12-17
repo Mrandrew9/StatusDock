@@ -1,3 +1,4 @@
+import {describe} from './history.mjs'
 export function source(input) {
   const raw = input.trim()
   const url = new URL(raw.includes('://') ? raw : 'https://' + raw)
@@ -27,7 +28,8 @@ export function parse(data, slack) {
   const planned = maintenance.length || indicator==='maintenance' || data.components?.some(c=>c.status==='under_maintenance')
   const level = down ? 'Major issue' : issue ? 'Issue' : planned ? 'Maintenance' : 'Operational'
   const title = (severe || items[0] || maintenance[0])?.name || items[0]?.title || (level==='Operational' ? '' : data.status?.description)
-  return {level, detail:typeof title==='string' ? title.slice(0,160) : ''}
+  const detail = typeof title==='string' ? title.slice(0,160) : ''
+  return {level,detail,...describe(data,items,level,detail)}
 }
 
 export async function check(site) {

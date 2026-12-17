@@ -5,12 +5,16 @@
 <link rel="stylesheet" href="style.css">
 <header><img src="icon.png" width="30" alt=""><h1>StatusDock</h1><button id="refresh">↻ Refresh</button></header>
 <main>
+<nav aria-label="View"><button id="services" aria-pressed="true">Services</button><button id="history" aria-pressed="false">History</button><button id="calendar" aria-pressed="false">Maintenance</button></nav>
+<div id="journal" hidden></div>
+<div id="overview">
 <section aria-live="polite"><strong id="summary">Checking services…</strong><small id="time"></small></section>
 <div id="list"></div>
 <aside><label><input type="checkbox" id="monitor"> Auto-check</label><label><input type="checkbox" id="alerts"> Desktop alerts</label></aside>
 <form><label for="domain">Add a status page</label>
 <div><input id="domain" required placeholder="www.githubstatus.com" autocomplete="off" spellcheck="false"><button id="add">+ Add</button></div>
 <small id="hint" role="status">Supports Slack and public Statuspage summary feeds.</small></form>
+</div>
 </main>
 <script type="module" src="popup.mjs"></script>
 </html>

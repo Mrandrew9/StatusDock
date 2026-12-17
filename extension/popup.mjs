@@ -1,3 +1,4 @@
+import {renderJournal} from './journal.mjs'
 import {source} from './feeds.mjs'
 const select = id => document.querySelector(id)
 const input = select('#domain'), hint = select('#hint'), refresh = select('#refresh')
@@ -30,6 +31,17 @@ alerts.onchange = async ()=>{
     hint.textContent = 'Unable to enable desktop notifications.'
   }
 }
+const overview=select('#overview'), journal=select('#journal')
+let snapshot={rows:[]}, view='services'
+const views=['services','history','calendar']
+function showView(next) {
+  view=next
+  overview.hidden=view!=='services'
+  journal.hidden=!overview.hidden
+  for (const key of views) select('#'+key).setAttribute('aria-pressed',String(view===key))
+  if (!journal.hidden) renderJournal(journal,view,snapshot)
+}
+for (const key of views) select('#'+key).onclick=()=>showView(key)
 let generation = 0
 let pendingTimer
 const permission = site => ({origins:[site.origin+'/*']})
@@ -60,9 +72,12 @@ async function update(force=false) {
   if (run!==generation) return
   refresh.disabled = false
   if (!response?.rows) {
+    showView('services')
     summary.textContent = 'Check unavailable. Please refresh.'
     return
   }
+  snapshot=response
+  showView(view)
   const pending = response.rows.filter(row=>row.pending)
   if (pending.length) {
     const due = Math.min(...pending.map(row=>row.due))
@@ -96,6 +111,7 @@ async function update(force=false) {
     const clock = ms=>new Date(ms).toLocaleTimeString([],{hour:'numeric',minute:'2-digit',second:'2-digit'})
     if (result.checkedAt) text.append(element('small','Checked '+clock(result.checkedAt)))
     if (monitor.checked && result.due) text.append(element('small','Next '+clock(result.due)))
+    if (result.components?.length) text.append(element('small','Affected: '+result.components.join(', ')))
     if (result.detail) text.append(element('small',result.detail))
     return result.level
   })

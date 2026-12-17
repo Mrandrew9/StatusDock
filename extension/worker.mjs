@@ -1,3 +1,4 @@
+import {record} from './history.mjs'
 import {defaults,evaluate,nextCheck,deferCheck} from './monitor.mjs'
 import {source,check} from './feeds.mjs'
 
@@ -31,12 +32,13 @@ async function scan(automatic=false,force=false,startup=false) {
     const checkedAt = Date.now()
     return {domain,...result,checkedAt,due:nextCheck(result.level,checkedAt,result.retryAt)}
   }))
-  const current = await storage.get(defaults)
+  const current = await storage.get({...defaults,history:[]})
   if (JSON.stringify(domains)!==JSON.stringify(current.domains) ||
       monitoring!==current.monitoring) return {retry:true}
   const {next,events,badge,color} = evaluate(rows,previous)
   const deadlines = Object.fromEntries(rows.map(({domain,...entry})=>[domain,entry]))
-  await storage.set({previous:next,checks:deadlines})
+  const history = record(current.history,rows,Date.now())
+  await storage.set({previous:next,checks:deadlines,history})
   await schedule(monitoring,deadlines)
   await chrome.action.setBadgeBackgroundColor({color})
   await chrome.action.setBadgeText({text:monitoring ? badge : ''})
@@ -52,7 +54,7 @@ async function scan(automatic=false,force=false,startup=false) {
       }).catch(error=>console.warn('Notification failed',error))
     }
   }
-  return {rows}
+  return {rows,history}
 }
 
 async function initialize() {

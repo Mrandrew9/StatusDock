@@ -38,3 +38,15 @@ article b{display:grid;place-items:center;width:30px;height:30px;flex:none;borde
   aside{border-color:#374863}
   article b{background:#314566;color:#cfe0ff}
 }
+nav{display:flex;gap:4px;margin-bottom:15px;border-bottom:1px solid #91a3bf55}
+nav button{flex:1;background:none;color:inherit;border:0;border-radius:0;padding:8px 5px;opacity:.72}
+nav [aria-pressed=true]{opacity:1;border-bottom:3px solid #548eff}
+#journal{max-height:392px;overflow-y:auto;overflow-wrap:anywhere}
+#journal h2{font-size:17px;margin:0 0 5px}
+#journal h3{font-size:14px;margin:4px 0}
+#journal section{border-top:1px solid #91a3bf55;padding:12px 0;margin-top:10px}
+#journal a{color:#2861c9;font-size:13px}
+#journal summary{cursor:pointer;font-weight:600;font-size:13px;margin:9px 0 0}
+#journal ol{font-size:12px;padding-left:17px;line-height:1.7}
+#list{max-height:190px}
+@media(prefers-color-scheme:dark){#journal a{color:#94bcff}}

@@ -56,6 +56,8 @@ test('worker schedules checks and sends one alert per transition',async t=>{
   const view=()=>new Promise(resolve=>listeners.message({type:'view'},{id:'test'},resolve))
   const snapshot=await view()
   assert.equal(snapshot.rows[0].due,now+1800000)
+  assert.equal(snapshot.history.length,1)
+  assert.equal(snapshot.history[0].first,now)
   assert.equal(requests.length,2)
   now+=1800000
   await tick()
@@ -74,6 +76,8 @@ test('worker schedules checks and sends one alert per transition',async t=>{
   await refresh()
   assert.equal(requests.length,7)
   assert.equal(notifications[1],'Slack · Recovered')
+  assert.equal(state.history[0].steps.at(-1).stage,'Service operational')
+  assert.equal(state.history[0].last-state.history[0].first,1800000)
   await Promise.all([refresh(),refresh(),refresh()])
   assert.equal(requests.length,7)
   state.monitoring=false
