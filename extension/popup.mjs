@@ -1,3 +1,4 @@
+import {requestSite} from './add.mjs'
 import {maxServices} from './limits.mjs'
 import {renderJournal} from './journal.mjs'
 import {source} from './feeds.mjs'
@@ -62,7 +63,27 @@ async function save(next) {
   update()
 }
 
+const quick=select('#quick')
+const catalog=['www.githubstatus.com','status.asana.com','status.miro.com','slack-status.com'].map(source)
+let adding=false
+function renderQuick() {
+  quick.replaceChildren()
+  const available=catalog.filter(site=>!domains.includes(site.domain))
+  quick.hidden=adding || !available.length || domains.length>=maxServices
+  if (quick.hidden) return
+  quick.append('Quick add')
+  for (const site of available) {
+    const button=element('button',site.name)
+    button.type='button'
+    button.title='Add '+site.domain
+    button.setAttribute('aria-label','Add '+site.name+' ('+site.domain+')')
+    button.onclick=()=>addSite(site.domain,true)
+    quick.append(button)
+  }
+}
+
 async function update(force=false) {
+  quick.hidden=true
   clearTimeout(pendingTimer)
   const run = ++generation
   select('#add').disabled=true
@@ -91,6 +112,7 @@ async function update(force=false) {
   }
   if (force) hint.textContent = 'Scheduled checks and rate limits are preserved. Recent results are reused for 60 seconds.'
   domains = response.rows.map(row=>row.domain)
+  renderQuick()
   const group = row=>response.groups?.[row.domain] || ''
   const grouped = response.rows.some(group)
   let heading
@@ -144,20 +166,28 @@ async function update(force=false) {
 }
 select('form').onsubmit = async event=>{
   event.preventDefault()
+  return addSite(input.value,false)
+}
+async function addSite(value,shortcut) {
+  if (adding) return
+  adding=true
+  quick.hidden=true
   const add = select('#add')
   add.disabled = true
   try {
     if (domains.length>=maxServices) throw Error('Limit of 200 services reached.')
-    const site = source(input.value)
+    const site = source(value)
     if (domains.includes(site.domain)) throw Error('Already tracking '+site.name+'.')
-    if (!site.slack && !await chrome.permissions.request(permission(site)))
-      throw Error('Access declined. No service added.')
-    await save([site.domain,...domains])
-    input.value = ''
+    if (site.slack) await save([site.domain,...domains])
+    else {
+      await requestSite(site)
+      await update()
+    }
+    if (!shortcut) input.value = ''
     hint.textContent = 'Added '+site.name+'. Select its name to open the status page.'
   } catch (error) {
     hint.textContent = error instanceof TypeError ? 'Enter a valid status domain.' : error.message
-  } finally { add.disabled = false }
+  } finally { adding=false; add.disabled=false; renderQuick() }
 }
 refresh.onclick = ()=>update(true)
 update()

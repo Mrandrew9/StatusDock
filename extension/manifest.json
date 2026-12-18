@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "StatusDock",
   "description": "Check Slack and compatible public status pages from your toolbar.",
-  "version": "0.5.2",
+  "version": "0.6.0",
   "permissions": [
     "storage",
     "alarms"
