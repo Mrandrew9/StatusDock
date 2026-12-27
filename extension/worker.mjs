@@ -1,3 +1,4 @@
+import {finishAdd} from './add.mjs'
 import {mapLimited} from './limits.mjs'
 import {settings,muted} from './operations.mjs'
 import {record} from './history.mjs'
@@ -109,7 +110,20 @@ function listenForClicks() {
 }
 listenForClicks()
 chrome.permissions.onAdded?.addListener(listenForClicks)
+// Serialize grants separately so a slow feed cannot delay a permission response.
+let additions=Promise.resolve()
+function complete(pattern) {
+  additions=additions.then(()=>finishAdd(pattern)).catch(()=>false)
+  return additions
+}
+chrome.permissions.onAdded?.addListener(({origins=[]})=>{
+  return Promise.all(origins.map(complete))
+})
 chrome.runtime.onMessage.addListener((message,sender,reply)=>{
+  if (message?.type==='finishAdd' && sender.id===chrome.runtime.id) {
+    complete(message.pattern).then(added=>reply({added}))
+    return true
+  }
   if (!['refresh','view'].includes(message?.type) || sender.id!==chrome.runtime.id) return
   enqueue(()=>scan(false,message.type==='refresh')).then(reply,()=>reply({error:true}))
   return true
